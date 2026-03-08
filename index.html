@@ -1,0 +1,1096 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>斗地主</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: #1a5c2a;
+  font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  user-select: none;
+}
+
+/* ===== 牌桌 ===== */
+#table {
+  width: 100vw;
+  height: 100vh;
+  max-width: 900px;
+  max-height: 680px;
+  position: relative;
+  background: radial-gradient(ellipse at center, #2d8a45 0%, #1a5c2a 70%);
+  border-radius: 20px;
+  box-shadow: 0 0 40px rgba(0,0,0,0.6);
+  overflow: hidden;
+}
+
+/* ===== 玩家区域 ===== */
+.player-area {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+/* 上方（AI右） */
+#area-right {
+  top: 10px;
+  right: 10px;
+  align-items: flex-end;
+}
+
+/* 左方（AI左） */
+#area-left {
+  top: 10px;
+  left: 10px;
+  align-items: flex-start;
+}
+
+/* 下方（玩家） */
+#area-bottom {
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  align-items: center;
+  width: 100%;
+  max-width: 860px;
+  padding: 0 10px;
+}
+
+.player-name {
+  color: #fff;
+  font-size: 13px;
+  font-weight: bold;
+  background: rgba(0,0,0,0.4);
+  padding: 3px 10px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.player-name .badge {
+  background: #e74c3c;
+  color: #fff;
+  font-size: 10px;
+  padding: 1px 5px;
+  border-radius: 8px;
+}
+
+.player-name .badge.landlord { background: #f39c12; }
+
+.card-count {
+  color: #aed6b8;
+  font-size: 12px;
+}
+
+/* ===== 牌 ===== */
+.cards-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px;
+}
+
+.card {
+  width: 52px;
+  height: 76px;
+  background: #fffef5;
+  border-radius: 6px;
+  border: 1.5px solid #ccc;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  font-weight: bold;
+  cursor: pointer;
+  transition: transform 0.15s, box-shadow 0.15s;
+  box-shadow: 1px 2px 4px rgba(0,0,0,0.3);
+  position: relative;
+  flex-shrink: 0;
+}
+
+.card .suit {
+  font-size: 13px;
+  line-height: 1;
+}
+
+.card.red { color: #e74c3c; }
+.card.black { color: #1a1a1a; }
+.card.joker-big { color: #e74c3c; font-size: 13px; }
+.card.joker-small { color: #2980b9; font-size: 13px; }
+
+.card.selected {
+  transform: translateY(-14px);
+  box-shadow: 0 6px 14px rgba(0,0,0,0.4);
+  border-color: #f1c40f;
+}
+
+.card.back {
+  background: linear-gradient(135deg, #c0392b 25%, #922b21 100%);
+  cursor: default;
+}
+
+.card.back::after {
+  content: '🀄';
+  font-size: 22px;
+}
+
+/* AI 的牌（小背面牌） */
+.ai-cards {
+  display: flex;
+  gap: -2px;
+}
+
+.ai-card-back {
+  width: 28px;
+  height: 42px;
+  background: linear-gradient(135deg, #c0392b, #7b241c);
+  border-radius: 4px;
+  border: 1px solid #922b21;
+  margin-left: -8px;
+  box-shadow: 1px 1px 3px rgba(0,0,0,0.3);
+  flex-shrink: 0;
+}
+.ai-card-back:first-child { margin-left: 0; }
+
+/* ===== 中间出牌区 ===== */
+#play-area {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  pointer-events: none;
+}
+
+.played-cards {
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+  min-height: 76px;
+}
+
+.played-label {
+  color: rgba(255,255,255,0.7);
+  font-size: 12px;
+  text-align: center;
+}
+
+/* ===== 底牌区 ===== */
+#dizhu-cards {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  gap: 6px;
+  transition: opacity 0.5s;
+}
+
+/* ===== 按钮区 ===== */
+#btn-area {
+  position: absolute;
+  bottom: 90px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 12px;
+  z-index: 10;
+}
+
+.btn {
+  padding: 10px 24px;
+  border: none;
+  border-radius: 22px;
+  font-size: 15px;
+  font-weight: bold;
+  cursor: pointer;
+  transition: transform 0.1s, box-shadow 0.1s;
+  box-shadow: 0 3px 8px rgba(0,0,0,0.3);
+}
+.btn:active { transform: scale(0.95); }
+
+.btn-primary { background: #f39c12; color: #fff; }
+.btn-danger  { background: #e74c3c; color: #fff; }
+.btn-gray    { background: #7f8c8d; color: #fff; }
+.btn-green   { background: #27ae60; color: #fff; }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+/* ===== 叫地主面板 ===== */
+#bid-panel {
+  position: absolute;
+  bottom: 90px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  z-index: 10;
+}
+
+#bid-panel .bid-title {
+  color: #f1c40f;
+  font-size: 16px;
+  font-weight: bold;
+  text-shadow: 0 1px 3px rgba(0,0,0,0.5);
+}
+
+#bid-panel .bid-btns {
+  display: flex;
+  gap: 16px;
+}
+
+/* ===== 信息提示 ===== */
+#msg {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  color: #f1c40f;
+  font-size: 22px;
+  font-weight: bold;
+  text-shadow: 0 2px 6px rgba(0,0,0,0.6);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s;
+  z-index: 20;
+  text-align: center;
+  background: rgba(0,0,0,0.5);
+  padding: 12px 28px;
+  border-radius: 16px;
+  white-space: nowrap;
+}
+
+/* ===== 计分板 ===== */
+#scoreboard {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #fff;
+  font-size: 13px;
+  background: rgba(0,0,0,0.35);
+  padding: 4px 16px;
+  border-radius: 14px;
+  display: flex;
+  gap: 16px;
+}
+
+/* ===== 结算弹窗 ===== */
+#overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(0,0,0,0.65);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 30;
+  display: none;
+}
+
+#result-box {
+  background: linear-gradient(135deg, #1a1a2e, #16213e);
+  border: 2px solid #f39c12;
+  border-radius: 20px;
+  padding: 30px 40px;
+  text-align: center;
+  color: #fff;
+  min-width: 260px;
+}
+
+#result-box h2 { font-size: 28px; margin-bottom: 12px; }
+#result-box .result-detail { color: #aaa; font-size: 14px; margin-bottom: 20px; }
+#result-box .score-changes { font-size: 16px; margin-bottom: 20px; }
+#result-box .score-line { margin: 4px 0; }
+#result-box .score-line.win { color: #2ecc71; }
+#result-box .score-line.lose { color: #e74c3c; }
+
+/* ===== 当前轮提示 ===== */
+.turn-indicator {
+  position: absolute;
+  bottom: -3px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 8px;
+  height: 8px;
+  background: #f1c40f;
+  border-radius: 50%;
+  display: none;
+}
+.active-turn .turn-indicator { display: block; }
+
+/* ===== 响应式 ===== */
+@media (max-width: 600px) {
+  .card { width: 38px; height: 56px; font-size: 13px; }
+  .card .suit { font-size: 10px; }
+  .card.selected { transform: translateY(-10px); }
+  #btn-area .btn { padding: 8px 16px; font-size: 13px; }
+}
+</style>
+</head>
+<body>
+<div id="table">
+
+  <!-- 计分板 -->
+  <div id="scoreboard">
+    <span>你: <b id="score-you">0</b>分</span>
+    <span>AI左: <b id="score-left">0</b>分</span>
+    <span>AI右: <b id="score-right">0</b>分</span>
+  </div>
+
+  <!-- AI右 -->
+  <div class="player-area" id="area-right">
+    <div class="player-name" id="name-right">AI右 <span class="turn-indicator"></span></div>
+    <div class="ai-cards" id="cards-right"></div>
+    <div class="card-count" id="count-right">17张</div>
+  </div>
+
+  <!-- AI左 -->
+  <div class="player-area" id="area-left">
+    <div class="player-name" id="name-left">AI左 <span class="turn-indicator"></span></div>
+    <div class="ai-cards" id="cards-left"></div>
+    <div class="card-count" id="count-left">17张</div>
+  </div>
+
+  <!-- 出牌区 -->
+  <div id="play-area">
+    <div>
+      <div class="played-label" id="label-right"></div>
+      <div class="played-cards" id="played-right"></div>
+    </div>
+    <div>
+      <div class="played-label" id="label-left"></div>
+      <div class="played-cards" id="played-left"></div>
+    </div>
+    <div>
+      <div class="played-label" id="label-you"></div>
+      <div class="played-cards" id="played-you"></div>
+    </div>
+  </div>
+
+  <!-- 底牌（发牌时显示） -->
+  <div id="dizhu-cards"></div>
+
+  <!-- 玩家手牌 -->
+  <div class="player-area" id="area-bottom">
+    <div class="player-name" id="name-you">你 <span class="turn-indicator"></span></div>
+    <div class="cards-row" id="cards-you"></div>
+  </div>
+
+  <!-- 叫地主面板 -->
+  <div id="bid-panel" style="display:none">
+    <div class="bid-title" id="bid-title">是否叫地主？</div>
+    <div class="bid-btns">
+      <button class="btn btn-primary" onclick="bid(true)">叫地主</button>
+      <button class="btn btn-gray" onclick="bid(false)">不叫</button>
+    </div>
+  </div>
+
+  <!-- 出牌按钮 -->
+  <div id="btn-area" style="display:none">
+    <button class="btn btn-gray" id="btn-pass" onclick="pass()">不出</button>
+    <button class="btn btn-primary" id="btn-play" onclick="playCards()">出牌</button>
+    <button class="btn btn-danger" id="btn-hint" onclick="hint()">提示</button>
+  </div>
+
+  <!-- 消息提示 -->
+  <div id="msg"></div>
+
+  <!-- 结算弹窗 -->
+  <div id="overlay">
+    <div id="result-box">
+      <h2 id="result-title">🎉 农民胜！</h2>
+      <div class="result-detail" id="result-detail"></div>
+      <div class="score-changes" id="score-changes"></div>
+      <button class="btn btn-primary" onclick="newGame()">再来一局</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ============================================================
+// 牌型定义与工具
+// ============================================================
+const SUITS = ['♠','♥','♦','♣'];
+const RANKS = ['3','4','5','6','7','8','9','10','J','Q','K','A','2'];
+const RANK_VAL = {'3':3,'4':4,'5':5,'6':6,'7':7,'8':8,'9':9,'10':10,'J':11,'Q':12,'K':13,'A':14,'2':15,'小王':16,'大王':17};
+
+function makeCard(rank, suit) {
+  return { rank, suit, val: RANK_VAL[rank], id: rank + suit };
+}
+
+function makeDeck() {
+  const deck = [];
+  for (const suit of SUITS)
+    for (const rank of RANKS)
+      deck.push(makeCard(rank, suit));
+  deck.push({ rank:'小王', suit:'', val:16, id:'小王' });
+  deck.push({ rank:'大王', suit:'', val:17, id:'大王' });
+  return deck;
+}
+
+function shuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function sortCards(cards) {
+  return [...cards].sort((a, b) => a.val !== b.val ? a.val - b.val : SUITS.indexOf(a.suit) - SUITS.indexOf(b.suit));
+}
+
+// ============================================================
+// 牌型识别
+// ============================================================
+function getPattern(cards) {
+  if (!cards || cards.length === 0) return null;
+  const n = cards.length;
+  const vals = cards.map(c => c.val).sort((a,b)=>a-b);
+  const counts = {};
+  for (const v of vals) counts[v] = (counts[v]||0)+1;
+  const groups = Object.values(counts).sort((a,b)=>a-b);
+
+  // 王炸
+  if (n === 2 && vals.includes(16) && vals.includes(17))
+    return { type: 'rocket', power: 100 };
+
+  // 炸弹
+  if (n === 4 && groups.join('') === '4')
+    return { type: 'bomb', power: 50 + vals[0] };
+
+  // 单张
+  if (n === 1) return { type: 'single', power: vals[0] };
+
+  // 对子
+  if (n === 2 && groups.join('') === '2')
+    return { type: 'pair', power: vals[0] };
+
+  // 三张
+  if (n === 3 && groups.join('') === '3')
+    return { type: 'triple', power: vals[0] };
+
+  // 三带一
+  if (n === 4 && groups.join('') === '13')
+    return { type: 'triple1', power: vals[groups[0]===1?1:0] * 100 };
+
+  // 三带二
+  if (n === 5 && groups.join('') === '23')
+    return { type: 'triple2', power: Object.keys(counts).find(k=>counts[k]===3) * 100 };
+
+  // 顺子（5张以上，连续单张，不含2和王）
+  if (n >= 5 && groups.every(g=>g===1) && Math.max(...vals) <= 14) {
+    if (vals[n-1] - vals[0] === n - 1) return { type: 'seq', power: vals[n-1] * 100 + n };
+  }
+
+  // 连对（3对以上）
+  if (n >= 6 && n % 2 === 0 && groups.every(g=>g===2)) {
+    const pairVals = Object.keys(counts).map(Number).sort((a,b)=>a-b);
+    if (pairVals[pairVals.length-1] - pairVals[0] === pairVals.length - 1 && Math.max(...pairVals) <= 14)
+      return { type: 'seqpair', power: pairVals[pairVals.length-1] * 100 + pairVals.length };
+  }
+
+  // 飞机（两组三张以上连续）
+  const triples = Object.keys(counts).filter(k=>counts[k]>=3).map(Number).sort((a,b)=>a-b);
+  if (triples.length >= 2 && triples[triples.length-1] - triples[0] === triples.length - 1 && Math.max(...triples) <= 14) {
+    const tripleTotal = triples.length * 3;
+    const remainder = n - tripleTotal;
+    if (remainder === 0) return { type: 'plane', power: triples[triples.length-1]*100+triples.length };
+    if (remainder === triples.length) return { type: 'plane1', power: triples[triples.length-1]*100+triples.length };
+    if (remainder === triples.length * 2) return { type: 'plane2', power: triples[triples.length-1]*100+triples.length };
+  }
+
+  // 四带二
+  if (n === 6 && groups.join('') === '224')
+    return { type: 'four2', power: Object.keys(counts).find(k=>counts[k]===4) * 100 };
+
+  return null;
+}
+
+function canBeat(current, incoming) {
+  if (!current) return incoming !== null;
+  if (!incoming) return false;
+  if (incoming.type === 'rocket') return true;
+  if (incoming.type === 'bomb') {
+    if (current.type === 'rocket') return false;
+    if (current.type === 'bomb') return incoming.power > current.power;
+    return true;
+  }
+  if (current.type === 'rocket' || current.type === 'bomb') return false;
+  if (incoming.type !== current.type) return false;
+  return incoming.power > current.power;
+}
+
+// ============================================================
+// 游戏状态
+// ============================================================
+const state = {
+  hands: [[], [], []],      // 0=你, 1=AI左, 2=AI右
+  dizhu: [],                 // 底牌
+  scores: [0, 0, 0],
+  landlord: -1,
+  current: -1,               // 当前出牌者
+  lastPlay: null,            // {cards, pattern, player}
+  bidOrder: [],              // 叫地主顺序
+  bidIdx: 0,
+  phase: 'deal',             // deal/bid/play/end
+  selected: [],              // 玩家选中的牌index
+  multiplier: 1,             // 春天/反春倍数
+};
+
+// ============================================================
+// UI 渲染
+// ============================================================
+function cardEl(card, selected=false, onClick=null) {
+  const el = document.createElement('div');
+  const isRed = card.suit === '♥' || card.suit === '♦';
+  if (card.rank === '大王') el.className = 'card joker-big';
+  else if (card.rank === '小王') el.className = 'card joker-small';
+  else el.className = 'card ' + (isRed ? 'red' : 'black');
+  if (selected) el.classList.add('selected');
+
+  if (card.rank === '大王') {
+    el.innerHTML = '<div>大</div><div class="suit">王</div>';
+  } else if (card.rank === '小王') {
+    el.innerHTML = '<div>小</div><div class="suit">王</div>';
+  } else {
+    el.innerHTML = `<div>${card.rank}</div><div class="suit">${card.suit}</div>`;
+  }
+  if (onClick) el.addEventListener('click', onClick);
+  return el;
+}
+
+function renderHand() {
+  const container = document.getElementById('cards-you');
+  container.innerHTML = '';
+  const sorted = sortCards(state.hands[0]);
+  state.hands[0] = sorted;
+  sorted.forEach((card, i) => {
+    const sel = state.selected.includes(i);
+    container.appendChild(cardEl(card, sel, () => toggleSelect(i)));
+  });
+}
+
+function renderAI() {
+  for (const pid of [1, 2]) {
+    const side = pid === 1 ? 'left' : 'right';
+    const container = document.getElementById('cards-' + side);
+    container.innerHTML = '';
+    const n = state.hands[pid].length;
+    document.getElementById('count-' + side).textContent = n + '张';
+    for (let i = 0; i < Math.min(n, 20); i++) {
+      const d = document.createElement('div');
+      d.className = 'ai-card-back';
+      container.appendChild(d);
+    }
+  }
+}
+
+function renderPlayed(pid, cards, label) {
+  const key = pid === 0 ? 'you' : pid === 1 ? 'left' : 'right';
+  const container = document.getElementById('played-' + key);
+  const labelEl = document.getElementById('label-' + key);
+  container.innerHTML = '';
+  labelEl.textContent = label || '';
+  if (!cards || cards.length === 0) return;
+  for (const card of cards) {
+    const el = cardEl(card);
+    el.style.cursor = 'default';
+    el.style.width = '40px';
+    el.style.height = '58px';
+    el.style.fontSize = '14px';
+    container.appendChild(el);
+  }
+}
+
+function setTurn(pid) {
+  for (let i = 0; i < 3; i++) {
+    const key = i === 0 ? 'you' : i === 1 ? 'left' : 'right';
+    const el = document.getElementById('area-' + (i===0?'bottom':key));
+    const ind = el ? el.querySelector('.turn-indicator') : null;
+    if (ind) ind.style.display = i === pid ? 'block' : 'none';
+  }
+}
+
+function showMsg(text, duration=1800) {
+  const el = document.getElementById('msg');
+  el.textContent = text;
+  el.style.opacity = 1;
+  clearTimeout(el._timer);
+  el._timer = setTimeout(() => el.style.opacity = 0, duration);
+}
+
+function updateNames() {
+  const names = ['你', 'AI左', 'AI右'];
+  for (let i = 0; i < 3; i++) {
+    const key = i === 0 ? 'you' : i === 1 ? 'left' : 'right';
+    const el = document.getElementById('name-' + key);
+    let html = names[i];
+    if (i === state.landlord) html += ' <span class="badge landlord">地主</span>';
+    html += ' <span class="turn-indicator" style="display:none"></span>';
+    el.innerHTML = html;
+  }
+}
+
+function updateScores() {
+  document.getElementById('score-you').textContent = state.scores[0];
+  document.getElementById('score-left').textContent = state.scores[1];
+  document.getElementById('score-right').textContent = state.scores[2];
+}
+
+// ============================================================
+// 发牌
+// ============================================================
+function newGame() {
+  document.getElementById('overlay').style.display = 'none';
+  state.selected = [];
+  state.lastPlay = null;
+  state.landlord = -1;
+  state.multiplier = 1;
+  state.phase = 'bid';
+
+  const deck = shuffle(makeDeck());
+  state.hands[0] = sortCards(deck.slice(0, 17));
+  state.hands[1] = sortCards(deck.slice(17, 34));
+  state.hands[2] = sortCards(deck.slice(34, 51));
+  state.dizhu = deck.slice(51);
+
+  // 底牌先不显示
+  document.getElementById('dizhu-cards').innerHTML = '';
+
+  // 叫地主从随机玩家开始
+  const startPlayer = Math.floor(Math.random() * 3);
+  state.bidOrder = [startPlayer, (startPlayer+1)%3, (startPlayer+2)%3];
+  state.bidIdx = 0;
+
+  renderHand();
+  renderAI();
+  updateScores();
+  clearPlayed();
+  setTurn(-1);
+
+  document.getElementById('btn-area').style.display = 'none';
+  document.getElementById('bid-panel').style.display = 'none';
+
+  setTimeout(() => startBid(), 500);
+}
+
+function clearPlayed() {
+  renderPlayed(0, [], '');
+  renderPlayed(1, [], '');
+  renderPlayed(2, [], '');
+}
+
+// ============================================================
+// 叫地主
+// ============================================================
+function startBid() {
+  state.phase = 'bid';
+  processBid();
+}
+
+function processBid() {
+  const pid = state.bidOrder[state.bidIdx];
+  setTurn(pid);
+  if (pid === 0) {
+    // 玩家叫地主
+    document.getElementById('bid-title').textContent = '是否叫地主？（底牌3张）';
+    document.getElementById('bid-panel').style.display = 'flex';
+  } else {
+    // AI 叫地主逻辑
+    const hand = state.hands[pid];
+    const score = aiHandScore(hand);
+    const shouldBid = score > 35 || (state.bidIdx === 2 && state.landlord === -1); // 最后一个必须叫
+    setTimeout(() => {
+      if (shouldBid) {
+        state.landlord = pid;
+        const key = pid === 1 ? 'AI左' : 'AI右';
+        showMsg(key + ' 叫地主！');
+        becomeLandlord(pid);
+      } else {
+        const key = pid === 1 ? 'AI左' : 'AI右';
+        showMsg(key + ' 不叫');
+        state.bidIdx++;
+        if (state.bidIdx < 3) {
+          setTimeout(processBid, 900);
+        } else {
+          // 没人叫，重发
+          setTimeout(newGame, 1000);
+        }
+      }
+    }, 800);
+  }
+}
+
+function bid(call) {
+  document.getElementById('bid-panel').style.display = 'none';
+  if (call) {
+    state.landlord = 0;
+    showMsg('你叫地主！');
+    becomeLandlord(0);
+  } else {
+    showMsg('不叫');
+    state.bidIdx++;
+    if (state.bidIdx < 3) {
+      setTimeout(processBid, 600);
+    } else {
+      setTimeout(newGame, 1000);
+    }
+  }
+}
+
+function becomeLandlord(pid) {
+  // 地主拿底牌
+  state.hands[pid].push(...state.dizhu);
+  state.hands[pid] = sortCards(state.hands[pid]);
+
+  // 显示底牌
+  const dc = document.getElementById('dizhu-cards');
+  dc.innerHTML = '';
+  dc.style.opacity = 1;
+  for (const card of state.dizhu) {
+    const el = cardEl(card);
+    el.style.cursor = 'default';
+    dc.appendChild(el);
+  }
+
+  // 更新名字标记
+  updateNames();
+  if (pid === 0) renderHand();
+  else renderAI();
+
+  setTimeout(() => {
+    dc.style.opacity = 0;
+    setTimeout(() => dc.innerHTML = '', 500);
+    state.current = pid;
+    state.phase = 'play';
+    setTurn(pid);
+    updateNames();
+    if (pid === 0) {
+      showMsg('你是地主，先出牌！');
+      showPlayBtns(true);
+    } else {
+      const key = pid === 1 ? 'AI左' : 'AI右';
+      showMsg(key + ' 是地主，先出牌');
+      setTimeout(() => aiPlay(pid), 1200);
+    }
+  }, 1800);
+}
+
+// ============================================================
+// 出牌逻辑
+// ============================================================
+function toggleSelect(i) {
+  if (state.phase !== 'play' || state.current !== 0) return;
+  const idx = state.selected.indexOf(i);
+  if (idx >= 0) state.selected.splice(idx, 1);
+  else state.selected.push(i);
+  renderHand();
+}
+
+function showPlayBtns(canPass) {
+  const area = document.getElementById('btn-area');
+  area.style.display = 'flex';
+  document.getElementById('btn-pass').disabled = !canPass || (state.lastPlay && state.lastPlay.player === 0);
+  // 上家是自己时不能pass（必须出牌）
+  if (state.lastPlay === null || state.lastPlay.player === state.current) {
+    document.getElementById('btn-pass').disabled = true;
+  }
+}
+
+function playCards() {
+  if (state.current !== 0) return;
+  const selectedCards = state.selected.map(i => state.hands[0][i]);
+  if (selectedCards.length === 0) { showMsg('请选择要出的牌'); return; }
+
+  const pattern = getPattern(selectedCards);
+  if (!pattern) { showMsg('不是合法牌型'); return; }
+
+  const mustBeat = state.lastPlay && state.lastPlay.player !== 0;
+  if (mustBeat && !canBeat(state.lastPlay.pattern, pattern)) {
+    showMsg('打不过上家'); return;
+  }
+
+  doPlay(0, selectedCards, pattern);
+}
+
+function pass() {
+  if (state.current !== 0) return;
+  if (!state.lastPlay || state.lastPlay.player === 0) { showMsg('必须出牌'); return; }
+  document.getElementById('btn-area').style.display = 'none';
+  renderPlayed(0, [], '不出');
+  document.getElementById('label-you').textContent = '不出';
+  nextTurn();
+}
+
+function doPlay(pid, cards, pattern) {
+  // 从手牌移除
+  const sorted = sortCards(cards);
+  const remaining = [...state.hands[pid]];
+  for (const card of sorted) {
+    const idx = remaining.findIndex(c => c.id === card.id);
+    if (idx >= 0) remaining.splice(idx, 1);
+  }
+  state.hands[pid] = sortCards(remaining);
+
+  // 炸弹 → 倍数
+  if (pattern.type === 'bomb' || pattern.type === 'rocket') {
+    state.multiplier *= 2;
+    showMsg('💣 炸弹！' + (state.multiplier > 2 ? '×' + state.multiplier : ''));
+  }
+
+  state.lastPlay = { cards, pattern, player: pid };
+
+  const key = pid === 0 ? 'you' : pid === 1 ? 'left' : 'right';
+  renderPlayed(pid, cards, '');
+
+  if (pid === 0) {
+    state.selected = [];
+    document.getElementById('btn-area').style.display = 'none';
+    renderHand();
+  } else {
+    renderAI();
+  }
+
+  // 检查胜利
+  if (state.hands[pid].length === 0) {
+    setTimeout(() => endGame(pid), 600);
+    return;
+  }
+
+  nextTurn();
+}
+
+function nextTurn() {
+  state.current = (state.current + 1) % 3;
+  setTurn(state.current);
+  if (state.current === 0) {
+    showPlayBtns(state.lastPlay && state.lastPlay.player !== 0);
+  } else {
+    setTimeout(() => aiPlay(state.current), 1000);
+  }
+}
+
+// ============================================================
+// AI 出牌
+// ============================================================
+function aiHandScore(hand) {
+  let score = hand.length;
+  for (const c of hand) {
+    if (c.val >= 15) score += 5;
+    else if (c.val >= 14) score += 3;
+    else if (c.val >= 11) score += 1;
+  }
+  return score;
+}
+
+function aiPlay(pid) {
+  const hand = state.hands[pid];
+  const mustBeat = state.lastPlay && state.lastPlay.player !== pid;
+
+  let chosen = null;
+
+  if (!mustBeat || !state.lastPlay) {
+    // 主动出牌：出最小的合法牌
+    chosen = aiFindLead(hand);
+  } else {
+    // 接牌：找能打过的最小牌组
+    chosen = aiFindBeat(hand, state.lastPlay.pattern);
+  }
+
+  if (chosen) {
+    const pattern = getPattern(chosen);
+    const key = pid === 1 ? 'AI左' : 'AI右';
+    doPlay(pid, chosen, pattern);
+  } else {
+    // 不出
+    const key = pid === 1 ? 'AI左' : 'AI右';
+    renderPlayed(pid, [], '不出');
+    document.getElementById('label-' + (pid===1?'left':'right')).textContent = '不出';
+    nextTurn();
+  }
+}
+
+function aiFindLead(hand) {
+  // 优先出单张最小牌，但保留炸弹
+  const singles = hand.filter((c,i) => {
+    const cnt = hand.filter(x=>x.val===c.val).length;
+    return cnt === 1;
+  });
+  if (singles.length > 0) return [singles[0]];
+
+  // 出最小对子
+  const vals = hand.map(c=>c.val);
+  for (const v of [...new Set(vals)].sort((a,b)=>a-b)) {
+    const group = hand.filter(c=>c.val===v);
+    if (group.length === 2) return group;
+  }
+
+  // 出三张
+  for (const v of [...new Set(vals)].sort((a,b)=>a-b)) {
+    const group = hand.filter(c=>c.val===v);
+    if (group.length === 3) return group;
+  }
+
+  // 出单张
+  return [sortCards(hand)[0]];
+}
+
+function aiFindBeat(hand, target) {
+  const type = target.type;
+  const sorted = sortCards(hand);
+
+  // 王炸打一切
+  const hasRocket = hand.some(c=>c.val===16) && hand.some(c=>c.val===17);
+  if (hasRocket && type !== 'rocket') {
+    // 只在快输时用王炸
+    if (hand.length <= 4) return hand.filter(c=>c.val===16||c.val===17);
+  }
+
+  // 炸弹
+  const bombs = [];
+  const vals = [...new Set(hand.map(c=>c.val))];
+  for (const v of vals) {
+    const g = hand.filter(c=>c.val===v);
+    if (g.length === 4) bombs.push(g);
+  }
+
+  if (type === 'single') {
+    const cands = sorted.filter(c => c.val > target.power);
+    if (cands.length > 0) return [cands[0]];
+  } else if (type === 'pair') {
+    for (const v of vals.sort((a,b)=>a-b)) {
+      if (v > target.power / 1) {
+        const g = hand.filter(c=>c.val===v);
+        if (g.length >= 2) return g.slice(0,2);
+      }
+    }
+  } else if (type === 'triple' || type === 'triple1' || type === 'triple2') {
+    const tp = Math.floor(target.power / 100);
+    for (const v of vals.sort((a,b)=>a-b)) {
+      if (v > tp) {
+        const g = hand.filter(c=>c.val===v);
+        if (g.length >= 3) {
+          if (type === 'triple') return g.slice(0,3);
+          if (type === 'triple1') {
+            const others = sorted.filter(c=>c.val!==v);
+            if (others.length > 0) return [...g.slice(0,3), others[0]];
+          }
+          if (type === 'triple2') {
+            const pairs = vals.filter(vv=>vv!==v && hand.filter(c=>c.val===vv).length>=2);
+            if (pairs.length > 0) return [...g.slice(0,3), ...hand.filter(c=>c.val===pairs[0]).slice(0,2)];
+          }
+        }
+      }
+    }
+  } else if (type === 'bomb') {
+    for (const b of bombs) {
+      if (b[0].val > target.power - 50) return b;
+    }
+    if (hasRocket) return hand.filter(c=>c.val===16||c.val===17);
+    return null;
+  }
+
+  // 用炸弹
+  if (bombs.length > 0 && type !== 'rocket') {
+    // 只在紧急时用炸弹
+    if (hand.length <= 6) return bombs[0];
+  }
+
+  return null; // 不出
+}
+
+// ============================================================
+// 提示功能
+// ============================================================
+function hint() {
+  if (state.current !== 0 || state.phase !== 'play') return;
+  state.selected = [];
+  const mustBeat = state.lastPlay && state.lastPlay.player !== 0;
+  let cards;
+  if (!mustBeat) {
+    cards = aiFindLead(state.hands[0]);
+  } else {
+    cards = aiFindBeat(state.hands[0], state.lastPlay.pattern);
+  }
+  if (cards) {
+    cards.forEach(card => {
+      const i = state.hands[0].findIndex(c=>c.id===card.id);
+      if (i >= 0 && !state.selected.includes(i)) state.selected.push(i);
+    });
+    renderHand();
+  } else {
+    showMsg('没有可以出的牌');
+  }
+}
+
+// ============================================================
+// 游戏结束
+// ============================================================
+function endGame(winner) {
+  state.phase = 'end';
+  document.getElementById('btn-area').style.display = 'none';
+
+  const isLandlord = winner === state.landlord;
+  const base = 10;
+  const earn = base * state.multiplier;
+
+  let resultTitle, resultDetail;
+  const changes = [0, 0, 0];
+
+  if (isLandlord) {
+    // 地主赢
+    resultTitle = '🎉 地主胜！';
+    resultDetail = `地主（${winner===0?'你':winner===1?'AI左':'AI右'}）赢了！`;
+    changes[state.landlord] = earn * 2;
+    for (let i = 0; i < 3; i++) if (i !== state.landlord) changes[i] = -earn;
+  } else {
+    // 农民赢
+    resultTitle = '🌾 农民胜！';
+    resultDetail = `农民赢了！`;
+    changes[state.landlord] = -earn * 2;
+    for (let i = 0; i < 3; i++) if (i !== state.landlord) changes[i] = earn;
+  }
+
+  for (let i = 0; i < 3; i++) state.scores[i] += changes[i];
+  updateScores();
+
+  // 展示
+  document.getElementById('result-title').textContent = resultTitle;
+  document.getElementById('result-detail').textContent = resultDetail + `（${state.multiplier}倍）`;
+
+  const names = ['你', 'AI左', 'AI右'];
+  let html = '';
+  for (let i = 0; i < 3; i++) {
+    const c = changes[i] >= 0 ? 'win' : 'lose';
+    const sign = changes[i] >= 0 ? '+' : '';
+    html += `<div class="score-line ${c}">${names[i]}: ${sign}${changes[i]}分 → 共${state.scores[i]}分</div>`;
+  }
+  document.getElementById('score-changes').innerHTML = html;
+  document.getElementById('overlay').style.display = 'flex';
+}
+
+// ============================================================
+// 启动
+// ============================================================
+newGame();
+</script>
+</body>
+</html>
